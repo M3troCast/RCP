@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1622" media="(prefers-color-scheme: dark)">
+<title>Rift Counter Planner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Counter Planner">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Rift Counter Planner</h1>
+    <p class="lede">Enter your pick and the enemy five. The planner reads their damage, crowd control, healing and burst, then lays out items from your first buy to your reaction once they finish their own builds.</p>
+  </header>
+
+  <section class="panel" aria-labelledby="h-setup">
+    <h2 id="h-setup">Your pick</h2>
+    <div class="grid">
+      <label class="f" for="role">Your role
+        <select id="role"></select>
+      </label>
+      <label class="f" for="style">Your champion type
+        <select id="style"></select>
+      </label>
+      <div class="f">
+        <label for="me">Your champion</label>
+        <div class="merow"><button type="button" class="pickbtn" id="mepick" aria-label="Choose your champion"></button><input id="me" list="champs" autocomplete="off" placeholder="Champion"></div>
+      </div>
+      <label class="f" for="lane">Your lane opponent
+        <select id="lane"></select>
+      </label>
+    </div>
+    <p class="note">Pick the type that matches how you build. Cho'Gath has two builds: tank and AP burst. Tap an icon to browse champions. Item names follow the current season and can change each patch, so confirm them in the shop.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-enemy">
+    <h2 id="h-enemy">Enemy team</h2>
+    <p class="note" id="exnote">Example team loaded: heavy crowd control. Replace each champion with your own game. Tap the tags to correct any profile.</p>
+    <div id="slots"></div>
+    <datalist id="champs"></datalist>
+  </section>
+
+  <section class="panel" aria-labelledby="h-read">
+    <h2 id="h-read">Enemy read</h2>
+    <div id="read"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-plan">
+    <h2 id="h-plan">Your plan</h2>
+    <div class="mehead" id="mehead"></div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="plan" role="tabpanel"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-roll">
+    <h2 id="h-roll">Cho'Gath roulette</h2>
+    <p class="note">For fun. Each roll is random and not tested for winning, so do not expect it to beat the planner above.</p>
+    <div class="grid">
+      <label class="f" for="froll">Role
+        <select id="froll"></select>
+      </label>
+      <div class="f">
+        <span>Spin</span>
+        <button type="button" class="tab" id="roll">Roll a build</button>
+      </div>
+    </div>
+    <div id="rollout" aria-live="polite"></div>
+  </section>
+  <footer class="note foot"><span id="ver"></span>. Not endorsed by Riot Games. League of Legends and its champion icons are trademarks or property of Riot Games, Inc.</footer>
+</div>
+
+<div class="pk" id="picker" hidden>
+  <div class="pk-in" role="dialog" aria-label="Choose a champion">
+    <div class="pk-head"><input id="pks" type="search" autocomplete="off" placeholder="Search champions" aria-label="Search champions"><button type="button" id="pkx">Close</button></div>
+    <div class="pk-grid" id="pkg"></div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

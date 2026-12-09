@@ -1,0 +1,44 @@
+name: Patch data check
+
+# Compares champions and item names with Riot's Data Dragon every week and opens an issue when something no longer matches.
+on:
+  schedule:
+    - cron: "0 7 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the check
+        id: run
+        run: |
+          set +e
+          node scripts/check-data.js > data-check-report.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat data-check-report.md
+      - name: Open or update an issue
+        if: steps.run.outputs.code == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing=$(gh issue list --label data-check --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file data-check-report.md
+          else
+            gh label create data-check --color 0e8a16 --description "Patch data needs an update" 2>/dev/null || true
+            gh issue create --title "Patch data needs an update" --label data-check --body-file data-check-report.md
+          fi
+      - name: Fail if Data Dragon could not be read
+        if: steps.run.outputs.code == '2'
+        run: |
+          echo "Data Dragon could not be read."
+          exit 1
