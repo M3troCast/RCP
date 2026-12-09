@@ -44,6 +44,14 @@
 
   <section class="panel" aria-labelledby="h-enemy">
     <h2 id="h-enemy">Enemy team</h2>
+    <div class="live" id="live">
+      <div class="livehead"><span class="dot" id="livedot" aria-hidden="true"></span><b id="livestate">Live game</b></div>
+      <p class="note" id="livemsg" aria-live="polite">Looking for the helper.</p>
+      <div class="liverow">
+        <label class="chk" for="liveauto"><input type="checkbox" id="liveauto" checked> Fill in the enemy team automatically</label>
+        <button type="button" class="chip" id="livenow" hidden>Fill in now</button>
+      </div>
+    </div>
     <p class="note" id="exnote">Example team loaded: heavy crowd control. Replace each champion with your own game. Tap the tags to correct any profile.</p>
     <div id="slots"></div>
     <datalist id="champs"></datalist>
@@ -87,6 +95,7 @@
 
 <script src="js/data.js"></script>
 <script src="js/logic.js"></script>
+<script src="js/live.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

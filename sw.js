@@ -1,5 +1,5 @@
-var CACHE = "rift-counter-planner-v2";
-var SHELL = ["./", "index.html", "styles.css", "js/data.js", "js/logic.js", "js/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+var CACHE = "rift-counter-planner-v3";
+var SHELL = ["./", "index.html", "styles.css", "js/data.js", "js/logic.js", "js/live.js", "js/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
@@ -12,6 +12,7 @@ self.addEventListener("activate", function (e) {
 self.addEventListener("fetch", function (e) {
   var r = e.request;
   if (r.method !== "GET" || new URL(r.url).origin !== location.origin) return;
+  if (new URL(r.url).pathname.indexOf("/api/") > -1) return; // live game data must never come from the cache
   e.respondWith(fetch(r).then(function (res) {
     var cp = res.clone();
     caches.open(CACHE).then(function (c) { c.put(r, cp); });

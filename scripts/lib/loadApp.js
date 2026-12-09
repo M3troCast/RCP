@@ -7,7 +7,7 @@ const root = path.join(__dirname, "..", "..");
 
 function loadApp() {
   const ctx = vm.createContext({ console, Math });
-  for (const f of ["js/data.js", "js/logic.js"]) {
+  for (const f of ["js/data.js", "js/logic.js", "js/live.js"]) {
     vm.runInContext(fs.readFileSync(path.join(root, f), "utf8"), ctx, { filename: f });
   }
   return ctx;

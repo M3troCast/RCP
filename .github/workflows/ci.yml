@@ -22,3 +22,4 @@ jobs:
           pip install playwright
           playwright install --with-deps chromium
           python tests/smoke.py
+          python tests/smoke-live.py

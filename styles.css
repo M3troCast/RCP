@@ -125,5 +125,13 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 }
 @media (prefers-reduced-motion: no-preference) { .tab, .chip { transition: background .15s; } }
 
+.live { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
+.livehead { display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.on { background: var(--good); }
+.dot.wait { background: var(--warn); }
+.liverow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.chk { display: flex; align-items: center; gap: 6px; font-size: .85rem; }
+.chk input { width: auto; }
 .foot { padding-top: 4px; }
 .dbg { margin: 16px max(16px, env(safe-area-inset-left, 0px)); padding: 10px; background: var(--chip); color: var(--ink); border-radius: 8px; font-size: .75rem; overflow-x: auto; }

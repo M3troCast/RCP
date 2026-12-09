@@ -218,7 +218,7 @@ function refreshDebug() {
   var unknown = S.en.map(function (e) { return e.name; }).filter(function (n) { return n && !CH[n]; });
   p.textContent = JSON.stringify({
     version: APP_VERSION, dataDragonPatch: DD, champions: Object.keys(CH).length, role: S.role, style: S.style,
-    unknownEnemyNames: unknown, iconLoadFailures: RCP_FAILS.length, failedIcons: RCP_FAILS.slice(0, 20),
+    unknownEnemyNames: unknown, live: { auto: LIVE.on, helper: LIVE.base === null ? "not found" : (LIVE.base || "same address"), gameKey: LIVE.applied }, iconLoadFailures: RCP_FAILS.length, failedIcons: RCP_FAILS.slice(0, 20),
     serviceWorker: (navigator.serviceWorker && navigator.serviceWorker.controller) ? "active" : "none"
   }, null, 2);
 }
@@ -226,6 +226,93 @@ function initDebug() {
   if (!/[?&]debug\b/.test(location.search)) return;
   var p = document.createElement("pre"); p.id = "dbg"; p.className = "dbg"; document.body.appendChild(p);
   refreshDebug(); setInterval(refreshDebug, 3000);
+}
+
+/* ---------- live game ---------- */
+var LIVE = { on: true, base: null, parsed: null, applied: "", misses: 0, timer: null, fallback: "http://localhost:3333/" };
+try { if (localStorage.getItem("rcp-live") === "off") LIVE.on = false; } catch (e) {}
+// Developer switches: ?livems=500 polls faster, ?helper=http://192.168.1.5:3333 points a hosted page at a helper elsewhere.
+(function () {
+  var m = /[?&]livems=(\d{2,5})/.exec(location.search); LIVE.fast = m ? +m[1] : 0;
+  var h = /[?&]helper=([^&]+)/.exec(location.search);
+  if (h) { try { var u = decodeURIComponent(h[1]); if (/^https?:\/\//.test(u)) LIVE.fallback = u.replace(/\/?$/, "/"); } catch (e) {} }
+})();
+
+function liveSay(kind, state, msg) {
+  $("livedot").className = "dot" + (kind ? " " + kind : "");
+  $("livestate").textContent = state;
+  $("livemsg").textContent = msg;
+}
+function liveGet(base) {
+  return fetch(base + "api/live", { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error("status " + r.status);
+    return r.json();
+  });
+}
+// The page can be served by the helper (same address) or hosted elsewhere, in which case it asks the helper on this PC.
+function liveFetch() {
+  var order = LIVE.base !== null ? [LIVE.base] : ["", LIVE.fallback];
+  var i = 0;
+  function next() {
+    return liveGet(order[i]).then(function (d) { LIVE.base = order[i]; return d; }, function (e) {
+      i++; if (i < order.length) return next();
+      LIVE.base = null; throw e;
+    });
+  }
+  return next();
+}
+function liveApply(p) {
+  S.en = p.enemies.map(function (e) { return e ? fromName(e.name) : { name: "", d: "M", t: [] }; });
+  if (p.me.name) S.me = p.me.name;
+  if (p.role) { S.role = p.role; S.lane = Math.max(0, ROLES.indexOf(p.role)); }
+  if (S.me === "Cho'Gath" && !isCho()) S.style = "chotank";
+  S.react = {};
+  LIVE.applied = p.key;
+  save(); renderSetup(); renderSlots(); update();
+  $("exnote").hidden = true;
+}
+function liveStatus(p) {
+  var newOnes = p.enemies.filter(function (e) { return e && !e.known; }).map(function (e) { return e.name; });
+  var who = p.me.name + (p.role ? " (" + p.role + ")" : "");
+  var msg = (LIVE.applied === p.key ? "Filled in from your game. You are " + who + "." : "Game found. You are " + who + ". Tap Fill in now to load the enemy team.");
+  if (newOnes.length) msg += " " + newOnes.join(", ") + (newOnes.length === 1 ? " is" : " are") + " new to the planner, so set the damage type and tags by hand.";
+  if (isCho() && S.me !== "Cho'Gath") msg += " Your champion type is still set to Cho'Gath. Change it if you are playing something else.";
+  liveSay("on", "Game found", msg);
+}
+function livePoll() {
+  clearTimeout(LIVE.timer);
+  var delay = LIVE.fast || 8000;
+  liveFetch().then(function (d) {
+    if (!d.ok) {
+      LIVE.parsed = null; $("livenow").hidden = true;
+      if (++LIVE.misses >= 3) LIVE.applied = "";
+      liveSay("wait", "Waiting for a game", "Connected to the helper. Start a game and the enemy team fills in at the loading screen.");
+      return;
+    }
+    var p = liveParse(d);
+    if (p.state === "none") { liveSay("wait", "Waiting for a game", "The game is open but has no players yet."); return; }
+    if (p.state === "unknown") { LIVE.parsed = null; $("livenow").hidden = true; liveSay("wait", "Game found", "I cannot tell which team is yours. Are you spectating? Enter the enemy team by hand."); return; }
+    LIVE.misses = 0; LIVE.parsed = p; delay = LIVE.fast || 5000;
+    if (LIVE.on && LIVE.applied !== p.key) liveApply(p);
+    $("livenow").hidden = false;
+    liveStatus(p);
+  }).catch(function () {
+    LIVE.parsed = null; $("livenow").hidden = true;
+    liveSay("", "Helper not found", "To fill in the enemy team from your game, start the helper on your PC and open this page from it. The README has the steps.");
+  }).then(function () {
+    if (!document.hidden) LIVE.timer = setTimeout(livePoll, delay);
+  });
+}
+function initLive() {
+  $("liveauto").checked = LIVE.on;
+  $("liveauto").addEventListener("change", function () {
+    LIVE.on = $("liveauto").checked;
+    try { localStorage.setItem("rcp-live", LIVE.on ? "on" : "off"); } catch (e) {}
+    if (LIVE.on) livePoll();
+  });
+  $("livenow").addEventListener("click", function () { if (LIVE.parsed) { liveApply(LIVE.parsed); liveStatus(LIVE.parsed); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) livePoll(); else clearTimeout(LIVE.timer); });
+  livePoll();
 }
 
 /* ---------- wiring ---------- */
@@ -252,6 +339,7 @@ renderRoll();
 
 $("ver").textContent = "Version " + APP_VERSION + ", icons from patch " + DD;
 initDebug();
+initLive();
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 }
