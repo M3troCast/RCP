@@ -1,6 +1,6 @@
 {
   "name": "rift-counter-planner",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Counter-item planner and Cho'Gath build roulette for League of Legends.",
   "scripts": {
@@ -8,7 +8,9 @@
     "check:data": "node scripts/check-data.js",
     "smoke": "python3 tests/smoke.py",
     "smoke:live": "python3 tests/smoke-live.py",
+    "smoke:phone": "python3 tests/phone-key.py",
     "serve": "python3 -m http.server 8080",
-    "helper": "node helper/rcp-helper.js"
+    "helper": "node helper/rcp-helper.js",
+    "build:exe": "node scripts/build-sea.js"
   }
 }

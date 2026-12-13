@@ -20,6 +20,10 @@
   <header>
     <h1>Rift Counter Planner</h1>
     <p class="lede">Enter your pick and the enemy five. The planner reads their damage, crowd control, healing and burst, then lays out items from your first buy to your reaction once they finish their own builds.</p>
+    <div class="liverow">
+      <button type="button" class="chip" id="installbtn" hidden>Install as an app</button>
+      <p class="note" id="iosnote" hidden>On iPhone: tap Share, then Add to Home Screen.</p>
+    </div>
   </header>
 
   <section class="panel" aria-labelledby="h-setup">
@@ -50,6 +54,7 @@
       <div class="liverow">
         <label class="chk" for="liveauto"><input type="checkbox" id="liveauto" checked> Fill in the enemy team automatically</label>
         <button type="button" class="chip" id="livenow" hidden>Fill in now</button>
+        <a class="chip" id="livedl" href="https://github.com/M3troCast/RCP/releases/latest/download/RCP-Helper.exe" hidden>Download the helper for Windows</a>
       </div>
     </div>
     <p class="note" id="exnote">Example team loaded: heavy crowd control. Replace each champion with your own game. Tap the tags to correct any profile.</p>

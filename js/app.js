@@ -283,6 +283,7 @@ function livePoll() {
   clearTimeout(LIVE.timer);
   var delay = LIVE.fast || 8000;
   liveFetch().then(function (d) {
+    $("livedl").hidden = true;
     if (!d.ok) {
       LIVE.parsed = null; $("livenow").hidden = true;
       if (++LIVE.misses >= 3) LIVE.applied = "";
@@ -298,11 +299,27 @@ function livePoll() {
     liveStatus(p);
   }).catch(function () {
     LIVE.parsed = null; $("livenow").hidden = true;
-    liveSay("", "Helper not found", "To fill in the enemy team from your game, start the helper on your PC and open this page from it. The README has the steps.");
+    $("livedl").hidden = false;
+    liveSay("", "Helper not found", "To fill in the enemy team from your game, download the helper, run it, and this page opens. Nothing to install first.");
   }).then(function () {
     if (!document.hidden) LIVE.timer = setTimeout(livePoll, delay);
   });
 }
+/* ---------- install as an app ---------- */
+var INSTALL = null;
+function initInstall() {
+  var btn = $("installbtn");
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); INSTALL = e; btn.hidden = false; });
+  window.addEventListener("appinstalled", function () { INSTALL = null; btn.hidden = true; });
+  btn.addEventListener("click", function () {
+    if (!INSTALL) return;
+    var ev = INSTALL; INSTALL = null; btn.hidden = true;
+    ev.prompt();
+  });
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone;
+  $("iosnote").hidden = !ios;
+}
+
 function initLive() {
   $("liveauto").checked = LIVE.on;
   $("liveauto").addEventListener("change", function () {
@@ -339,6 +356,7 @@ renderRoll();
 
 $("ver").textContent = "Version " + APP_VERSION + ", icons from patch " + DD;
 initDebug();
+initInstall();
 initLive();
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });

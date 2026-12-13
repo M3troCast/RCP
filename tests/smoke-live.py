@@ -44,7 +44,7 @@ def scenario(game_port, name):
 game_port, helper_port, site_port = free_port(), free_port(), free_port()
 procs = [
     subprocess.Popen(["node", os.path.join(ROOT, "tests", "fake-game.js"), str(game_port)]),
-    subprocess.Popen(["node", os.path.join(ROOT, "helper", "rcp-helper.js"), "--port", str(helper_port), "--game-url", "http://127.0.0.1:%d" % game_port], stdout=subprocess.DEVNULL),
+    subprocess.Popen(["node", os.path.join(ROOT, "helper", "rcp-helper.js"), "--no-open", "--port", str(helper_port), "--game-url", "http://127.0.0.1:%d" % game_port], stdout=subprocess.DEVNULL),
     subprocess.Popen([sys.executable, "-m", "http.server", str(site_port), "--bind", "127.0.0.1"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
 ]
 
@@ -75,6 +75,13 @@ try:
         page.goto("http://127.0.0.1:%d/?livems=300&debug" % helper_port)
         check(wait_for(page, "document.getElementById('livestate').textContent === 'Waiting for a game'"), "should say it is waiting when no game runs")
         check(enemies(page)[0] == "Malphite", "example team should stay until a game is found: %s" % enemies(page))
+        check(page.evaluate("document.getElementById('livedl').hidden"), "download link should be hidden when the helper is running")
+        check(page.evaluate("document.getElementById('installbtn').hidden"), "install button should be hidden until the browser offers it")
+        page.evaluate("""() => { window.__prompted = 0; const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__prompted++; return Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); }""")
+        check(not page.evaluate("document.getElementById('installbtn').hidden"), "install button should show when the browser offers install")
+        page.click("#installbtn")
+        check(page.evaluate("window.__prompted") == 1, "install button did not open the browser's install prompt")
+        check(page.evaluate("document.getElementById('installbtn').hidden"), "install button should hide after it is used")
 
         scenario(game_port, "a")
         check(wait_for(page, "document.getElementById('en0').value === 'Wukong'"), "enemy team did not fill in: %s" % enemies(page))
@@ -120,12 +127,13 @@ try:
             proc.terminate()
             proc.wait()
         check(wait_for(page, "document.getElementById('livestate').textContent === 'Helper not found'"), "should say the helper is gone")
+        check(not page.evaluate("document.getElementById('livedl').hidden"), "download link should show when the helper goes away")
         check(enemies(page)[0] == "Ornn", "team should stay when the helper goes away")
         check(not errors, "script errors: %s" % errors)
         page.close()
 
         # 7. Page hosted elsewhere, helper on this PC (cross-origin)
-        procs[1] = subprocess.Popen(["node", os.path.join(ROOT, "helper", "rcp-helper.js"), "--port", str(helper_port), "--game-url", "http://127.0.0.1:%d" % game_port], stdout=subprocess.DEVNULL)
+        procs[1] = subprocess.Popen(["node", os.path.join(ROOT, "helper", "rcp-helper.js"), "--no-open", "--port", str(helper_port), "--game-url", "http://127.0.0.1:%d" % game_port], stdout=subprocess.DEVNULL)
         wait_http("http://127.0.0.1:%d/" % helper_port)
         scenario(game_port, "a")
         page = browser.new_page(viewport={"width": 1100, "height": 900})
@@ -140,6 +148,8 @@ try:
         page = browser.new_page()
         page.goto("http://127.0.0.1:%d/?livems=300" % site_port)
         check(wait_for(page, "document.getElementById('livestate').textContent === 'Helper not found'"), "no-helper message missing")
+        check(not page.evaluate("document.getElementById('livedl').hidden"), "download link should show when there is no helper")
+        check(page.evaluate("document.getElementById('livedl').getAttribute('href')").endswith("/releases/latest/download/RCP-Helper.exe"), "download link points at the wrong file")
         check(page.evaluate("document.getElementById('en0').value") == "Malphite", "example team should stay without a helper")
         page.close()
         browser.close()

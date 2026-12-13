@@ -22,7 +22,8 @@ You can also open `index.html` directly. Open the page with `?debug` on the end 
 | `js/logic.js` | Enemy analysis and item rules. No DOM access, so tests can load it |
 | `js/live.js` | Turns League's Live Client Data into "who am I" and the five enemies. No DOM access |
 | `helper/rcp-helper.js` | Local helper: relays the game at `/api/live` and serves the site |
-| `start-helper.bat` | Windows launcher for the helper |
+| `helper/sea-main.js`, `scripts/build-sea.js` | Pack the helper and the site into one program (`RCP-Helper.exe`) |
+| `start-helper.bat` | Starts the helper from the source folder on Windows (needs Node.js) |
 | `js/app.js` | Drawing the page and wiring events |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline use and installing as an app |
 | `tests/` | Unit tests (Node) and a browser smoke test (Playwright) |
@@ -32,20 +33,34 @@ You can also open `index.html` directly. Open the page with `?debug` on the end 
 
 League only shows the enemy team once the game loads, so the page fills it in at the loading screen. It reads the game through a small helper program that runs on the PC you play on.
 
-1. Install Node.js (the LTS version) from nodejs.org. This is a one-time step.
-2. Download this repository (Code, then Download ZIP) and unzip it.
-3. **Windows:** double-click `start-helper.bat`. **Mac or Linux:** run `npm run helper` in the folder.
-4. Your browser opens `http://localhost:3333`. Start a League game. At the loading screen the status line turns green, your champion and role are detected, and the five enemies fill in.
+**Windows (nothing to install first)**
+
+1. Open the [latest release](https://github.com/M3troCast/RCP/releases/latest) and download `RCP-Helper.exe`. The page also has a **Download the helper** button when it cannot find the helper.
+2. Double-click it. The first time, Windows may show a blue "Windows protected your PC" box because the program is not code-signed. Choose **More info**, then **Run anyway**.
+3. Your browser opens the planner. Start a League game. At the loading screen the status line turns green, your champion and role are detected, and the five enemies fill in.
+4. Click **Install as an app** at the top of the page if you want it as an app window. Keep `RCP-Helper.exe` running while you play, and close its window to stop it.
+
+**Mac or Linux:** install Node.js (the LTS version), download this repository, and run `npm run helper`.
 
 Good to know:
 
 - The page fills the team once per game. If you edit a champion by hand, it keeps your edit. Tap **Fill in now** to load the game again.
-- On a phone, start the helper with `--lan` (the `.bat` file already does) and open the address it prints, for example `http://192.168.1.20:3333`, while the phone is on the same Wi-Fi. Windows may ask to allow network access the first time.
+- For a phone on the same Wi-Fi, press **P** in the helper's window. It prints an address like `http://192.168.1.20:3333` to open on the phone. Windows may ask to allow network access the first time. From the command line you can also start with `--lan`.
 - If this page is hosted on GitHub Pages, it still finds a helper running on the same PC at `localhost:3333`. Some browsers ask for permission to reach devices on your network, and Safari may block it. Opening the page from the helper's own address always works.
 - Without the helper, nothing breaks. The status line says so and you pick the enemies by hand.
 - The helper reads League's own local Live Client Data API (`https://127.0.0.1:2999`). It passes on champions, teams, roles and names only, and drops items and scores. It only reads from the game and never changes it.
 - A champion that is too new for the planner is filled in with mixed damage and no tags. Set its tags by hand and add it to `RAW` in `js/data.js`.
 - Add `?debug` to the address to see what the page found.
+
+## Make a new release (the Windows program)
+
+`RCP-Helper.exe` is built by GitHub, not by hand. It is Node plus the helper and the site packed into one file, so it is about 80 MB.
+
+1. Raise the version (see "Update after a patch"), commit and push.
+2. Push a tag: `git tag v1.2.0` then `git push origin v1.2.0`.
+3. The `Release` workflow builds the program on Windows, starts it to check that it serves the site, and attaches it to a new release. You can also run it from the Actions tab without a tag, and the file is then under that run's Artifacts.
+
+To build it yourself, run `npm run build:exe`. The program works on the kind of system that built it, so a Linux build does not run on Windows.
 
 ## Checks
 
@@ -54,6 +69,8 @@ npm test             # unit tests, no network needed
 npm run check:data   # compares with Riot's current champions and items (needs internet)
 npm run smoke        # clicks through the page in a headless browser
 npm run smoke:live   # same, with a fake League game and the helper
+npm run smoke:phone  # the helper's P key (phone access)
+npm run build:exe    # pack the helper into one program (build/RCP-Helper)
 ```
 
 `check:data` exits 0 when everything matches, 1 when data needs an update, and 2 when Data Dragon cannot be reached.

@@ -23,3 +23,16 @@ jobs:
           playwright install --with-deps chromium
           python tests/smoke.py
           python tests/smoke-live.py
+          python tests/phone-key.py
+
+  exe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pack the helper into one program and check it runs
+        run: |
+          node scripts/build-sea.js
+          node tests/exe-check.js build/RCP-Helper

@@ -1,5 +1,6 @@
 @echo off
-rem Double-click to start the Rift Counter Planner helper on Windows.
+rem Starts the Rift Counter Planner helper from the source folder. It opens your browser by itself.
+rem Most people should use RCP-Helper.exe from the Releases page instead.
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
@@ -7,6 +8,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-start "" http://localhost:3333
-node helper\rcp-helper.js --lan
+node helper\rcp-helper.js
 pause

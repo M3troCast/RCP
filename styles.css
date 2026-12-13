@@ -131,6 +131,7 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .dot.on { background: var(--good); }
 .dot.wait { background: var(--warn); }
 .liverow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+a.chip { display: inline-block; text-decoration: none; }
 .chk { display: flex; align-items: center; gap: 6px; font-size: .85rem; }
 .chk input { width: auto; }
 .foot { padding-top: 4px; }

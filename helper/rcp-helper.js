@@ -2,17 +2,24 @@
 /* Rift Counter Planner helper. Runs on the PC that plays League.
    It reads League's local Live Client Data API (https://127.0.0.1:2999, a self-signed certificate that Riot documents)
    and offers it to the page at /api/live. It also serves the site, so the page and the data share one address.
-   No dependencies. Needs Node 18 or newer.
+   No dependencies. Needs Node 18 or newer, or run the packed program (RCP-Helper.exe), which has Node and the site inside.
 
-   node helper/rcp-helper.js                 open http://localhost:3333
-   node helper/rcp-helper.js --lan           also reachable from a phone on the same network
+   node helper/rcp-helper.js                 opens http://localhost:3333
+   node helper/rcp-helper.js --lan           also reachable from a phone on the same network (or press P while it runs)
    node helper/rcp-helper.js --port 4000
+   node helper/rcp-helper.js --no-open       do not open the browser
    node helper/rcp-helper.js --game-url http://127.0.0.1:2999   (tests use this to point at a fake game) */
 const http = require("http");
 const https = require("https");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const readline = require("readline");
+const { spawn } = require("child_process");
+
+// When packed into a single program, the site files are inside it and are read through node:sea.
+let sea = null;
+try { const s = require("node:sea"); if (s.isSea()) sea = s; } catch (e) { sea = null; }
 
 const ROOT = path.join(__dirname, "..");
 const SITE = ["index.html", "styles.css", "sw.js", "manifest.webmanifest"];
@@ -20,9 +27,10 @@ const SITE_DIRS = ["js", "icons"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".webmanifest": "application/manifest+json", ".png": "image/png" };
 
 function args(argv) {
-  const o = { port: 3333, lan: false, gameUrl: "https://127.0.0.1:2999" };
+  const o = { port: 3333, lan: false, open: true, gameUrl: "https://127.0.0.1:2999" };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--lan") o.lan = true;
+    else if (argv[i] === "--no-open") o.open = false;
     else if (argv[i] === "--port") o.port = parseInt(argv[++i], 10);
     else if (argv[i] === "--game-url") o.gameUrl = argv[++i];
   }
@@ -69,16 +77,27 @@ async function readGame(base) {
   };
 }
 
-function siteFile(urlPath) {
+// Returns the site file a request may read, as a path like "js/app.js", or null. Only the site's own files are allowed.
+function siteRel(urlPath) {
   let p;
   try { p = decodeURIComponent(urlPath.split("?")[0]); } catch (e) { return null; }
   if (p === "/" || p === "") p = "/index.html";
   const rel = p.replace(/^\/+/, "");
   const ok = SITE.includes(rel) || SITE_DIRS.some((d) => rel.startsWith(d + "/"));
-  if (!ok || rel.includes("..") || rel.includes("\0")) return null;
-  const full = path.resolve(ROOT, rel);
-  if (!full.startsWith(path.resolve(ROOT) + path.sep)) return null;
-  return full;
+  if (!ok || rel.includes("..") || rel.includes("\\") || rel.includes("\0")) return null;
+  return rel;
+}
+
+function readSite(rel) {
+  return new Promise((resolve) => {
+    if (sea) {
+      try { resolve(Buffer.from(sea.getAsset(rel))); } catch (e) { resolve(null); }
+      return;
+    }
+    const full = path.resolve(ROOT, rel);
+    if (!full.startsWith(path.resolve(ROOT) + path.sep)) return resolve(null);
+    fs.readFile(full, (err, buf) => resolve(err ? null : buf));
+  });
 }
 
 function makeServer(opts) {
@@ -92,13 +111,11 @@ function makeServer(opts) {
       res.writeHead(200, Object.assign({ "Content-Type": "application/json", "Cache-Control": "no-store" }, cors));
       return res.end(JSON.stringify(out));
     }
-    const file = siteFile(req.url);
-    if (!file) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found"); }
-    fs.readFile(file, (err, buf) => {
-      if (err) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found"); }
-      res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
-      res.end(req.method === "HEAD" ? undefined : buf);
-    });
+    const rel = siteRel(req.url);
+    const buf = rel ? await readSite(rel) : null;
+    if (!buf) { res.writeHead(404, { "Content-Type": "text/plain" }); return res.end("Not found"); }
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(rel)] || "application/octet-stream", "Cache-Control": "no-cache" });
+    res.end(req.method === "HEAD" ? undefined : buf);
   });
 }
 
@@ -116,19 +133,65 @@ function start(opts) {
   });
 }
 
-if (require.main === module) {
-  const opts = args(process.argv.slice(2));
-  start(opts).then((server) => {
-    const port = server.address().port;
-    console.log("Rift Counter Planner helper is running.");
-    console.log("  On this PC:  http://localhost:" + port);
-    if (opts.lan) lanAddresses().forEach((a) => console.log("  On your phone (same Wi-Fi): http://" + a + ":" + port));
-    else console.log("  For a phone on the same Wi-Fi, start with:  node helper/rcp-helper.js --lan");
-    console.log("Start a League game and the enemy team fills in by itself. Press Ctrl+C to stop.");
-  }).catch((e) => {
-    console.error(e.code === "EADDRINUSE" ? "Port " + opts.port + " is already in use. The helper may already be running, or start it with --port 3334." : "Could not start: " + e.message);
-    process.exit(1);
-  });
+function openBrowser(url) {
+  try {
+    const p = process.platform;
+    const c = p === "win32" ? spawn("cmd", ["/c", "start", "", url], { stdio: "ignore", detached: true })
+      : p === "darwin" ? spawn("open", [url], { stdio: "ignore", detached: true })
+        : spawn("xdg-open", [url], { stdio: "ignore", detached: true });
+    c.on("error", () => {});
+    c.unref();
+  } catch (e) { /* no browser to open: the address is printed anyway */ }
 }
 
-module.exports = { start, makeServer, readGame, siteFile, args };
+function announce(opts, port) {
+  console.log("");
+  console.log("  Rift Counter Planner is running.");
+  console.log("  On this PC:  http://localhost:" + port);
+  if (opts.lan) lanAddresses().forEach((a) => console.log("  On your phone (same Wi-Fi): http://" + a + ":" + port));
+  console.log("");
+  console.log("  Start a League game and the enemy team fills in by itself.");
+  console.log(opts.lan ? "  Press Ctrl+C to stop." : "  Press P to also allow your phone on the same Wi-Fi. Press Ctrl+C to stop.");
+  console.log("");
+}
+
+async function run(argv) {
+  const opts = args(argv);
+  let server;
+  try {
+    server = await start(opts);
+  } catch (e) {
+    if (e.code === "EADDRINUSE") {
+      console.log("Port " + opts.port + " is already in use, most likely by a copy of this helper that is already running. Opening it.");
+      console.log("If it is something else, start this with --port 3334.");
+      if (opts.open) openBrowser("http://localhost:" + opts.port);
+    } else {
+      console.error("Could not start: " + e.message);
+      process.exitCode = 1;
+    }
+    return null;
+  }
+  announce(opts, server.address().port);
+  if (opts.open) openBrowser("http://localhost:" + server.address().port);
+
+  // P turns on phone access without restarting the program.
+  if (process.stdin.isTTY && typeof process.stdin.setRawMode === "function") {
+    readline.emitKeypressEvents(process.stdin);
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.on("keypress", (str, key) => {
+      if (key && key.ctrl && key.name === "c") process.exit(0);
+      if (key && key.name === "p" && !opts.lan) {
+        opts.lan = true;
+        const port = server.address().port;
+        server.close(() => start(Object.assign({}, opts, { port })).then((s) => { server = s; announce(opts, port); }, (e) => console.error("Could not allow your phone: " + e.message)));
+        if (server.closeAllConnections) server.closeAllConnections();
+      }
+    });
+  }
+  return server;
+}
+
+if (require.main === module) run(process.argv.slice(2));
+
+module.exports = { start, run, makeServer, readGame, siteRel, args };
