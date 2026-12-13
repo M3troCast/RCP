@@ -56,9 +56,9 @@ Good to know:
 
 `RCP-Helper.exe` is built by GitHub, not by hand. It is Node plus the helper and the site packed into one file, so it is about 80 MB.
 
-1. Raise the version (see "Update after a patch"), commit and push.
-2. Push a tag: `git tag v1.2.0` then `git push origin v1.2.0`.
-3. The `Release` workflow builds the program on Windows, starts it to check that it serves the site, and attaches it to a new release. You can also run it from the Actions tab without a tag, and the file is then under that run's Artifacts.
+1. Raise the version (see "Update after a patch"), commit and push to `main`.
+2. The `Release` workflow runs by itself. It builds the program on Windows, starts it to check that it serves the site, and attaches it to the release named after the version (for example `v1.2.0`), creating the release the first time. A later push that changes program files replaces the file in the same release until the version is raised.
+3. You can also run it from the Actions tab. That run keeps the file under its Artifacts and does not publish a release.
 
 To build it yourself, run `npm run build:exe`. The program works on the kind of system that built it, so a Linux build does not run on Windows.
 
